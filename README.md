@@ -15,7 +15,7 @@ The `kernel-devel` version must match the target kernel exactly. To build for a 
 Install the source and register it with DKMS:
 
 ```sh
-sudo git clone https://github.com/walterschell/tflight4.git /usr/src/tflight4-1.1
+sudo git clone https://github.com/laszlojau/tflight4.git /usr/src/tflight4-1.1
 sudo dkms add -m tflight4 -v 1.1
 sudo dkms install -m tflight4 -v 1.1 -k "$(uname -r)"
 sudo dkms status
