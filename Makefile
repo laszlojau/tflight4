@@ -1,8 +1,11 @@
 
+KVER ?= $(shell uname -r)
+KDIR ?= /lib/modules/$(KVER)/build
+
 obj-m += hid-tflight4.o
 
 all:
-	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) modules
+	$(MAKE) -C "$(KDIR)" M="$(CURDIR)" modules
 
 clean:
-	make -C /lib/modules/$(shell uname -r)/build M=$(PWD) clean
+	$(MAKE) -C "$(KDIR)" M="$(CURDIR)" clean

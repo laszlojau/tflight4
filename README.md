@@ -1,52 +1,81 @@
 # tflight4
-Linux Kernel HID Module for Thrustmaster T.Flight HOTAS 4 Joystick
 
-The joystick's HID Report Descriptor does not provide a mappingn for the throttle, stick twist, or throttle paddles. This driver replaces the HID report descriptor with one that (hopefully works)
+Linux HID driver for the Thrustmaster T.Flight HOTAS 4 joystick. It replaces the device's HID report descriptor so the stick twist, throttle position, and throttle paddles are exposed as input axes. The X/Y axes are reported at 16-bit precision.
 
-# How to Use (manually)
+## Nobara / Fedora-family systems (DKMS)
 
-Install whatever package your distro requires for compiling C. On ubuntu this is `build-essential`. 
+Install build tools and the development package matching the kernel you want to use:
 
-Now build the module:
-
-    make
-
-Load the module into the current running kernel to test it out for your use. A reboot will undo this change:
-
-    insmod hid-tflight4.ko
-
-If it works well for you, then install it and set it up to be loaded at boot. After this next step, a reboot will not undo this change:
-
-    sudo cp hid-tflight4.ko /lib/modules/$(uname -r)/kernel/drivers/hid/ \
-      && sudo depmod \
-      && sudo modprobe hid-tflight4 \
-      && grep -qxF 'hid-tflight4' /etc/modules || echo 'hid-tflight4' | sudo tee -a /etc/modules 
-    
-To undo the previous step, do the following:
-
-    sudo rm -f /lib/modules/$(uname -r)/kernel/drivers/hid/hid-tflight4.ko \
-      && sudo depmod \
-      && sudo sed -i '/hid-tflight4/d' /etc/modules
-
-# How to Use (DKMS)
-
-The following list should do it:
-
-```
-~$ sudo -i
-~# cd /usr/src
-~# git clone https://github.com/walterschell/tflight4.git tflight4-1.0
-~# dkms install tflight4/1.0
+```sh
+sudo dnf install dkms gcc make "kernel-devel-$(uname -r)"
 ```
 
-# Enable twist and seesaw axis separation
+The `kernel-devel` version must match the target kernel exactly. To build for a different installed kernel, install its matching `kernel-devel` package and use that kernel's full release string with DKMS.
 
-Add configuration to the modprobe.d:
+Install the source and register it with DKMS:
 
+```sh
+sudo git clone https://github.com/walterschell/tflight4.git /usr/src/tflight4-1.1
+sudo dkms add -m tflight4 -v 1.1
+sudo dkms install -m tflight4 -v 1.1 -k "$(uname -r)"
+sudo dkms status
 ```
-~$ sudo -i
-~# echo 'options hid-tflight4 throttle_seesaw_extra_axis=1' > /etc/modprobe.d/80-tflight4.conf
+
+Then load the driver and reconnect the joystick:
+
+```sh
+sudo modprobe hid-tflight4
 ```
 
-# TODO
-Need to test if the optional foot rudders are correctly supported.
+The module exports a HID device alias, so it can also be loaded automatically when the joystick is connected. If the joystick was already connected before installing/loading the module, unplug and reconnect it.
+
+DKMS is configured to build/install this module for subsequent kernels. After installing a new kernel, make sure its matching `kernel-devel` package is installed; DKMS can then build it with:
+
+```sh
+sudo dkms autoinstall -k "<full-kernel-release>"
+```
+
+To remove the DKMS-managed driver:
+
+```sh
+sudo dkms remove -m tflight4 -v 1.1 --all
+```
+
+If Secure Boot is enabled, the kernel may reject an unsigned DKMS module. Configure DKMS module signing and enroll/trust its signing key before loading the module.
+
+## Build manually (testing)
+
+Install `gcc`, `make`, and the matching `kernel-devel` package, then build for the running kernel:
+
+```sh
+make
+```
+
+To target another installed kernel, pass its full release string or build directory:
+
+```sh
+make KVER="<full-kernel-release>"
+# or
+make KDIR="/path/to/kernel/build"
+```
+
+Load a test build with `sudo insmod hid-tflight4.ko`. This does not install it persistently; use DKMS for normal installation and kernel upgrades.
+
+## Separate the twist and throttle seesaw axes
+
+By default, the twist and throttle seesaw retain the default mapping. To expose the throttle seesaw as a separate Rz axis, add a modprobe option:
+
+```sh
+echo 'options hid-tflight4 throttle_seesaw_extra_axis=1' | sudo tee /etc/modprobe.d/80-tflight4.conf
+```
+
+The option is read when the module loads. Unplug the joystick, reload the module if necessary, then reconnect it:
+
+```sh
+sudo modprobe -r hid-tflight4
+sudo modprobe hid-tflight4
+```
+
+## TODO
+
+Test whether optional foot rudders are supported correctly.
