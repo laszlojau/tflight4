@@ -74,7 +74,13 @@ sudo udevadm trigger
 
 The files are tracked as `80-tflight4.conf` and `60-hotas.rules` in this repository.
 
-The modprobe option is read when the module loads. Unplug the joystick, reload the module if necessary, then reconnect it:
+The modprobe option is read when the module loads. Install the tracked configuration file:
+
+```sh
+sudo cp 80-tflight4.conf /etc/modprobe.d/80-tflight4.conf
+```
+
+Then reload the module and reconnect the joystick:
 
 ```sh
 sudo modprobe -r hid-tflight4
