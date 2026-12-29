@@ -140,7 +140,8 @@ static const u8 fixed_rdesc_template[] = {
 0xC0,              // End Collection
 };
 
-BUILD_BUG_ON(TFLIGHT_TWIST_USAGE_OFFSET >= ARRAY_SIZE(fixed_rdesc_template));
+static_assert(TFLIGHT_TWIST_USAGE_OFFSET < ARRAY_SIZE(fixed_rdesc_template),
+              "TFLIGHT_TWIST_USAGE_OFFSET is outside fixed_rdesc_template");
 
 static u8 *fixed_rdesc;
 
