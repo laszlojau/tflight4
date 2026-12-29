@@ -61,15 +61,20 @@ make KDIR="/path/to/kernel/build"
 
 Load a test build with `sudo insmod hid-tflight4.ko`. This does not install it persistently; use DKMS for normal installation and kernel upgrades.
 
-## Separate the twist and throttle seesaw axes
+## Device permissions and axis configuration
 
-By default, the twist and throttle seesaw retain the default mapping. To expose the throttle seesaw as a separate Rz axis, add a modprobe option:
+To grant `users` group access to the joystick's `hidraw` device and expose the throttle seesaw as a separate Rz axis, install the tracked system configuration files:
 
 ```sh
-echo 'options hid-tflight4 throttle_seesaw_extra_axis=1' | sudo tee /etc/modprobe.d/80-tflight4.conf
+sudo cp 80-tflight4.conf /etc/modprobe.d/80-tflight4.conf
+sudo cp 60-hotas.rules /etc/udev/rules.d/60-hotas.rules
+sudo udevadm control --reload-rules
+sudo udevadm trigger
 ```
 
-The option is read when the module loads. Unplug the joystick, reload the module if necessary, then reconnect it:
+The files are tracked as `80-tflight4.conf` and `60-hotas.rules` in this repository.
+
+The modprobe option is read when the module loads. Unplug the joystick, reload the module if necessary, then reconnect it:
 
 ```sh
 sudo modprobe -r hid-tflight4

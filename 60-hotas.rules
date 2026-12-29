@@ -1,0 +1,1 @@
+KERNEL=="hidraw*", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="b67b", MODE="0660", GROUP="users"
