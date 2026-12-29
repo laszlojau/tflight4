@@ -10,12 +10,13 @@
 #include <linux/hid.h>
 #include <linux/module.h>
 #include <linux/kernel.h>
+#include <linux/slab.h>
 
 #define USB_VENDOR_ID_THRUSTMASTER 0x044f
 #define USB_DEVICE_ID_THRUSTMASTER_TFLIGHT4 0xb67b
 #define TFLIGHT_TWIST_USAGE_OFFSET 121
 
-static u8 fixed_rdesc[] = {
+static const u8 fixed_rdesc_template[] = {
 0x05, 0x01,        // Usage Page (Generic Desktop Ctrls)
 0x09, 0x05,        // Usage (Game Pad)
 0xA1, 0x01,        // Collection (Application)
@@ -120,25 +121,28 @@ static u8 fixed_rdesc[] = {
 0x06, 0xF0, 0xFF,  // Usage Page (Vendor Defined 0xFFF0)
 0x09, 0x40,        // Usage (0x40)
 0xA1, 0x01,        // Collection (Application)
-0x85, 0xF0,        //   Report ID (-16)
+0x85, 0xF0,        //   Report ID 240 (0xF0)
 0x09, 0x47,        //   Usage (0x47)
 0x95, 0x3F,        //   Report Count (63)
 0xB1, 0x02,        //   Feature (Data,Var,Abs,No Wrap,Linear,Preferred State,No Null Position,Non-volatile)
-0x85, 0xF1,        //   Report ID (-15)
+0x85, 0xF1,        //   Report ID 241 (0xF1)
 0x09, 0x48,        //   Usage (0x48)
 0x95, 0x3F,        //   Report Count (63)
 0xB1, 0x02,        //   Feature (Data,Var,Abs,No Wrap,Linear,Preferred State,No Null Position,Non-volatile)
-0x85, 0xF2,        //   Report ID (-14)
+0x85, 0xF2,        //   Report ID 242 (0xF2)
 0x09, 0x49,        //   Usage (0x49)
 0x95, 0x0F,        //   Report Count (15)
 0xB1, 0x02,        //   Feature (Data,Var,Abs,No Wrap,Linear,Preferred State,No Null Position,Non-volatile)
-0x85, 0xF3,        //   Report ID (-13)
+0x85, 0xF3,        //   Report ID 243 (0xF3)
 0x0A, 0x01, 0x47,  //   Usage (0x4701)
 0x95, 0x07,        //   Report Count (7)
 0xB1, 0x02,        //   Feature (Data,Var,Abs,No Wrap,Linear,Preferred State,No Null Position,Non-volatile)
 0xC0,              // End Collection
 };
 
+BUILD_BUG_ON(TFLIGHT_TWIST_USAGE_OFFSET >= ARRAY_SIZE(fixed_rdesc_template));
+
+static u8 *fixed_rdesc;
 
 static int throttle_seesaw_extra_axis;
 module_param(throttle_seesaw_extra_axis, int, 0444);
@@ -151,7 +155,7 @@ static const __u8 *tflight_report_fixup(struct hid_device *hdev,
     hid_info(hdev, "Fixing up HID Descriptor Report for T.Flight 4 Joystick");
 
     rdesc = fixed_rdesc;
-    *rsize = sizeof(fixed_rdesc);
+    *rsize = sizeof(fixed_rdesc_template);
 
     return rdesc;
 }
@@ -170,16 +174,28 @@ static struct hid_driver tflight_driver = {
 
 static int __init tflight_init(void)
 {
-    BUILD_BUG_ON(TFLIGHT_TWIST_USAGE_OFFSET >= ARRAY_SIZE(fixed_rdesc));
+    fixed_rdesc = kmemdup(fixed_rdesc_template,
+                          sizeof(fixed_rdesc_template), GFP_KERNEL);
+    if (!fixed_rdesc)
+        return -ENOMEM;
+
     fixed_rdesc[TFLIGHT_TWIST_USAGE_OFFSET] =
         throttle_seesaw_extra_axis ? 0x32 : 0x35;
 
-    return hid_register_driver(&tflight_driver);
+    if (hid_register_driver(&tflight_driver)) {
+        kfree(fixed_rdesc);
+        fixed_rdesc = NULL;
+        return -EINVAL;
+    }
+
+    return 0;
 }
 
 static void __exit tflight_exit(void)
 {
     hid_unregister_driver(&tflight_driver);
+    kfree(fixed_rdesc);
+    fixed_rdesc = NULL;
 }
 
 module_init(tflight_init);
